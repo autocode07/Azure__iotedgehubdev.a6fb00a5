@@ -1,0 +1,23 @@
+steps:
+  - powershell: |
+      choco install azure-cli
+      $env:Path += ";C:\Program Files (x86)\Microsoft SDKs\Azure\CLI2\wbin"
+      az extension add --name azure-cli-iot-ext
+      az --version
+    displayName: "Install Azure Cli And Azure Cli Extension"
+
+  - powershell: |
+      $env:Path += ";C:\Program Files (x86)\Microsoft SDKs\Azure\CLI2\wbin"
+      choco install python2
+      choco install python --version 3.6.6
+      $env:Path += ";C:\Python36;C:\Python36\Scripts"
+      python -m pip install --upgrade pip
+      pip install tox
+      tox
+    displayName: "Run tests against iotedgehubdev source code"
+    env:
+      WINDOWS_DEVICE_CONNECTION_STRING: $(WINDOWS_DEVICE_CONNECTION_STRING)
+      IOTHUB_CONNECTION_STRING: $(IOTHUB_CONNECTION_STRING)
+      CONTAINER_REGISTRY_SERVER: $(CONTAINER_REGISTRY_SERVER)
+      CONTAINER_REGISTRY_USERNAME: $(CONTAINER_REGISTRY_USERNAME)
+      CONTAINER_REGISTRY_PASSWORD: $(CONTAINER_REGISTRY_PASSWORD)

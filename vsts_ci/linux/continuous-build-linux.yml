@@ -1,0 +1,24 @@
+steps:
+  - task: UsePythonVersion@0
+    displayName: "Use Python 3.6"
+    inputs:
+      versionSpec: 3.6
+      addToPath: true
+      architecture: "x64"
+
+  - script: |
+      pip install --upgrade pip
+      pip install --upgrade tox
+      az extension add --name azure-cli-iot-ext
+      az --version
+    displayName: "Update and install required tools"
+
+  - script: |
+      sudo -E `which tox`
+    displayName: "Run tests against iotedgehubdev source code with tox"
+    env:
+      LINUX_DEVICE_CONNECTION_STRING: $(LINUX_DEVICE_CONNECTION_STRING)
+      IOTHUB_CONNECTION_STRING: $(IOTHUB_CONNECTION_STRING)
+      CONTAINER_REGISTRY_SERVER: $(CONTAINER_REGISTRY_SERVER)
+      CONTAINER_REGISTRY_USERNAME: $(CONTAINER_REGISTRY_USERNAME)
+      CONTAINER_REGISTRY_PASSWORD: $(CONTAINER_REGISTRY_PASSWORD)

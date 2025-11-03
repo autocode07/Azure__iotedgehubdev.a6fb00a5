@@ -20,7 +20,7 @@ from .decorators import suppress_all_exceptions
 from .errors import EdgeFileAccessError
 
 
-class Utils(object):
+class Utils():
     @staticmethod
     def parse_device_connection_str(connection_string):
         parts = connection_string.split(';')

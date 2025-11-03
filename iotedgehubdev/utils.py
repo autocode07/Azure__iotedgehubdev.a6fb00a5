@@ -21,27 +21,6 @@ from .errors import EdgeFileAccessError
 
 
 class Utils(object):
-    @staticmethod
-    def parse_device_connection_str(connection_string):
-        parts = connection_string.split(';')
-        if len(parts) > 0:
-            data = dict()
-            for part in parts:
-                if "=" in part:
-                    subparts = [s.strip() for s in part.split("=", 1)]
-                    data[subparts[0]] = subparts[1]
-
-            if EC.HOSTNAME_KEY not in data or EC.DEVICE_ID_KEY not in data or EC.ACCESS_KEY_KEY not in data:
-                if "SharedAccessKeyName" in data:
-                    raise KeyError('Please make sure you are using a device connection string '
-                                   'instead of an IoT Hub connection string')
-                else:
-                    raise KeyError('Error parsing connection string. '
-                                   'Please make sure you wrap the connection string with double quotes when supplying it via CLI')
-
-            return data
-        else:
-            raise KeyError('Error parsing connection string')
 
     @staticmethod
     def get_hostname():
@@ -49,14 +28,6 @@ class Utils(object):
             return socket.getfqdn()
         except IOError as ex:
             raise ex
-
-    @staticmethod
-    def check_if_file_exists(file_path):
-        if file_path is None \
-           or os.path.exists(file_path) is False \
-           or os.path.isfile(file_path) is False:
-            return False
-        return True
 
     @staticmethod
     def check_if_directory_exists(dir_path):
@@ -67,10 +38,21 @@ class Utils(object):
         return True
 
     @staticmethod
-    def delete_dir(dir_path):
+    def get_sha256_hash(val):
+        hash_object = sha256(val.encode('utf-8'))
+
+        return str(hash_object.hexdigest()).lower()
+
+    @staticmethod
+    def _remove_readonly_callback(func, path, excinfo):
+        del func, excinfo
+        os.chmod(path, stat.S_IWRITE)
+        os.unlink(path)
+
+    @staticmethod
+    def copy_files(src_path, dst_path):
         try:
-            if os.path.exists(dir_path):
-                shutil.rmtree(dir_path, onerror=Utils._remove_readonly_callback)
+            shutil.copy2(src_path, dst_path)
         except OSError as ex:
             raise ex
 
@@ -94,18 +76,6 @@ class Utils(object):
             raise EdgeFileAccessError(msg, file_path)
 
     @staticmethod
-    def create_file(file_path, data, file_type_diagnostic, mode=0o644):
-        try:
-            fd = os.open(file_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
-            with os.fdopen(fd, 'w') as output_file:
-                output_file.write(data)
-        except OSError as ex:
-            msg = 'Error creating {0}: {1}. ' \
-                  'Errno: {2}, Error: {3}'.format(file_type_diagnostic,
-                                                  file_path, str(ex.errno), ex.strerror)
-            raise EdgeFileAccessError(msg, file_path)
-
-    @staticmethod
     def get_iot_hub_sas_token(uri, key, policy_name, expiry=3600):
         ttl = time() + expiry
         sign_key = "%s\n%d" % ((quote_plus(uri)), int(ttl))
@@ -124,26 +94,53 @@ class Utils(object):
         return "SharedAccessSignature " + urlencode(rawtoken)
 
     @staticmethod
-    def copy_files(src_path, dst_path):
+    def create_file(file_path, data, file_type_diagnostic, mode=0o644):
         try:
-            shutil.copy2(src_path, dst_path)
+            fd = os.open(file_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+            with os.fdopen(fd, 'w') as output_file:
+                output_file.write(data)
+        except OSError as ex:
+            msg = 'Error creating {0}: {1}. ' \
+                  'Errno: {2}, Error: {3}'.format(file_type_diagnostic,
+                                                  file_path, str(ex.errno), ex.strerror)
+            raise EdgeFileAccessError(msg, file_path)
+    @staticmethod
+    def parse_device_connection_str(connection_string):
+        parts = connection_string.split(';')
+        if len(parts) > 0:
+            data = dict()
+            for part in parts:
+                if "=" in part:
+                    subparts = [s.strip() for s in part.split("=", 1)]
+                    data[subparts[0]] = subparts[1]
+
+            if EC.HOSTNAME_KEY not in data or EC.DEVICE_ID_KEY not in data or EC.ACCESS_KEY_KEY not in data:
+                if "SharedAccessKeyName" in data:
+                    raise KeyError('Please make sure you are using a device connection string '
+                                   'instead of an IoT Hub connection string')
+                else:
+                    raise KeyError('Error parsing connection string. '
+                                   'Please make sure you wrap the connection string with double quotes when supplying it via CLI')
+
+            return data
+        else:
+            raise KeyError('Error parsing connection string')
+
+    @staticmethod
+    def delete_dir(dir_path):
+        try:
+            if os.path.exists(dir_path):
+                shutil.rmtree(dir_path, onerror=Utils._remove_readonly_callback)
         except OSError as ex:
             raise ex
 
     @staticmethod
-    def _remove_readonly_callback(func, path, excinfo):
-        del func, excinfo
-        os.chmod(path, stat.S_IWRITE)
-        os.unlink(path)
-
-    @staticmethod
-    def exe_proc(params, shell=False, cwd=None, suppress_out=False):
-        try:
-            subprocess.check_call(params, shell=shell, cwd=cwd)
-        except KeyboardInterrupt:
-            raise
-        except Exception as e:
-            raise Exception("Error while executing command: {0}. {1}".format(' '.join(params), str(e)))
+    def check_if_file_exists(file_path):
+        if file_path is None \
+           or os.path.exists(file_path) is False \
+           or os.path.isfile(file_path) is False:
+            return False
+        return True
 
     @staticmethod
     @suppress_all_exceptions()
@@ -161,7 +158,10 @@ class Utils(object):
         return (Utils.get_sha256_hash(hostname), hostname_suffix)
 
     @staticmethod
-    def get_sha256_hash(val):
-        hash_object = sha256(val.encode('utf-8'))
-
-        return str(hash_object.hexdigest()).lower()
+    def exe_proc(params, shell=False, cwd=None, suppress_out=False):
+        try:
+            subprocess.check_call(params, shell=shell, cwd=cwd)
+        except KeyboardInterrupt:
+            raise
+        except Exception as e:
+            raise Exception("Error while executing command: {0}. {1}".format(' '.join(params), str(e)))

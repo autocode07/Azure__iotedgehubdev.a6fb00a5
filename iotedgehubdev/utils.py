@@ -138,12 +138,7 @@ class Utils(object):
 
     @staticmethod
     def exe_proc(params, shell=False, cwd=None, suppress_out=False):
-        try:
-            subprocess.check_call(params, shell=shell, cwd=cwd)
-        except KeyboardInterrupt:
-            raise
-        except Exception as e:
-            raise Exception("Error while executing command: {0}. {1}".format(' '.join(params), str(e)))
+        pass
 
     @staticmethod
     @suppress_all_exceptions()
